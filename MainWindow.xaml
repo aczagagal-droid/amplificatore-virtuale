@@ -1,0 +1,573 @@
+<Window x:Class="AmpliVirtuale.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:AmpliVirtuale.UI"
+        Title="Amplificatore Virtuale" Width="1400" Height="860" MinWidth="900" MinHeight="600"
+        Background="#151515" WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI" AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Window.Resources>
+        <Style x:Key="BarLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#bbb"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="10,0,5,0"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="BarButton" TargetType="Button">
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="Margin" Value="8,0,0,0"/>
+        </Style>
+
+        <!-- Interruttore a pedale con LED -->
+        <Style x:Key="Footswitch" TargetType="ToggleButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <StackPanel Background="Transparent">
+                            <Ellipse x:Name="Led" Width="12" Height="12" Fill="#3a0d0d" Stroke="#000" Margin="0,4,0,10"/>
+                            <Grid Width="44" Height="44">
+                                <Ellipse Stroke="#111" StrokeThickness="2">
+                                    <Ellipse.Fill>
+                                        <RadialGradientBrush GradientOrigin="0.35,0.3">
+                                            <GradientStop Color="#f2f2f2" Offset="0"/>
+                                            <GradientStop Color="#a0a0a0" Offset="0.65"/>
+                                            <GradientStop Color="#4a4a4a" Offset="1"/>
+                                        </RadialGradientBrush>
+                                    </Ellipse.Fill>
+                                </Ellipse>
+                                <Ellipse x:Name="Press" Margin="10" Stroke="#666" StrokeThickness="1" Fill="#b8b8b8"/>
+                            </Grid>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Led" Property="Fill" Value="#ff2a2a"/>
+                                <Setter TargetName="Led" Property="Effect">
+                                    <Setter.Value>
+                                        <DropShadowEffect Color="#ff3030" BlurRadius="14" ShadowDepth="0" Opacity="1"/>
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Press" Property="Fill" Value="#8a8a8a"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Interruttore piccolo (cassa on/off) -->
+        <Style x:Key="SmallSwitch" TargetType="ToggleButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="B" CornerRadius="3" Padding="10,4" Background="#333" BorderBrush="#000" BorderThickness="1">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse x:Name="Led" Width="8" Height="8" Fill="#3a0d0d" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                <ContentPresenter VerticalAlignment="Center" TextElement.Foreground="#ddd"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Led" Property="Fill" Value="#ff2a2a"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Pedal" TargetType="Border">
+            <Setter Property="Width" Value="212"/>
+            <Setter Property="Margin" Value="6"/>
+            <Setter Property="Padding" Value="8,10,8,12"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BorderBrush" Value="#0a0a0a"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="12" ShadowDepth="3" Opacity="0.6"/>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PedalTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+
+        <!-- Selettore modelli di ampli -->
+        <Style x:Key="ModelItem" TargetType="ListBoxItem">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="B" Margin="0,0,6,0" Padding="14,7" CornerRadius="4"
+                                Background="#262220" BorderBrush="#4a3f2a" BorderThickness="1">
+                            <TextBlock x:Name="T" Text="{Binding Name}" Foreground="#c8b88f" FontWeight="SemiBold"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="#d4b26a"/>
+                                <Setter TargetName="B" Property="BorderBrush" Value="#f0d590"/>
+                                <Setter TargetName="T" Property="Foreground" Value="#1a1408"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="BorderBrush" Value="#d4b26a"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Meter" TargetType="ProgressBar">
+            <Setter Property="Minimum" Value="0"/>
+            <Setter Property="Maximum" Value="1"/>
+            <Setter Property="Height" Value="8"/>
+            <Setter Property="Width" Value="120"/>
+            <Setter Property="Background" Value="#0c0c0c"/>
+            <Setter Property="BorderBrush" Value="#333"/>
+            <Setter Property="Foreground" Value="#3fd06a"/>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- Barra audio -->
+        <Border DockPanel.Dock="Top" Background="#202020" BorderBrush="#000" BorderThickness="0,0,0,1" Padding="10,8">
+            <DockPanel>
+                <Button x:Name="PowerButton" DockPanel.Dock="Right" Content="⏻  ACCENDI" Width="130" Height="32" FontWeight="Bold"
+                        VerticalAlignment="Top" Background="#2d5a2d" Foreground="White" BorderBrush="#000" Click="Power_Click"/>
+                <WrapPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,2">
+                        <TextBlock Text="Driver" Style="{StaticResource BarLabel}" Margin="0,0,5,0"/>
+                        <ComboBox x:Name="DriverCombo" Width="90" SelectionChanged="DriverCombo_SelectionChanged">
+                            <ComboBoxItem Content="WASAPI"/>
+                            <ComboBoxItem Content="ASIO"/>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <WrapPanel x:Name="WasapiPanel">
+                        <StackPanel Orientation="Horizontal" Margin="0,2">
+                            <TextBlock Text="Chitarra" Style="{StaticResource BarLabel}"/>
+                            <ComboBox x:Name="InputCombo" Width="210" SelectionChanged="InputCombo_SelectionChanged"/>
+                            <ComboBox x:Name="InChannelCombo" Width="90" Margin="4,0,0,0"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,2">
+                            <TextBlock Text="Voce" Style="{StaticResource BarLabel}"/>
+                            <ComboBox x:Name="VoiceCombo" Width="190" SelectionChanged="VoiceCombo_SelectionChanged"
+                                      ToolTip="Secondo ingresso per voce o microfono (facoltativo)"/>
+                            <ComboBox x:Name="VoiceChannelCombo" Width="90" Margin="4,0,0,0"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,2">
+                            <TextBlock Text="Uscita" Style="{StaticResource BarLabel}"/>
+                            <ComboBox x:Name="OutputCombo" Width="210"/>
+                            <TextBlock Text="Buffer" Style="{StaticResource BarLabel}"/>
+                            <ComboBox x:Name="LatencyCombo" Width="70"/>
+                        </StackPanel>
+                    </WrapPanel>
+
+                    <WrapPanel x:Name="AsioPanel" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal" Margin="0,2">
+                            <TextBlock Text="Scheda" Style="{StaticResource BarLabel}"/>
+                            <ComboBox x:Name="AsioDriverCombo" Width="210" SelectionChanged="AsioDriverCombo_SelectionChanged"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,2">
+                            <TextBlock Text="Chitarra" Style="{StaticResource BarLabel}"/>
+                            <ComboBox x:Name="AsioInCombo" Width="160"/>
+                            <TextBlock Text="Voce" Style="{StaticResource BarLabel}"/>
+                            <ComboBox x:Name="AsioVoiceCombo" Width="160"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,2">
+                            <TextBlock Text="Uscita" Style="{StaticResource BarLabel}"/>
+                            <ComboBox x:Name="AsioOutCombo" Width="180"/>
+                            <Button Content="Pannello ASIO…" Style="{StaticResource BarButton}" Click="AsioPanel_Click"/>
+                        </StackPanel>
+                    </WrapPanel>
+
+                    <Button x:Name="RefreshButton" Content="⟳" ToolTip="Aggiorna l'elenco dei dispositivi" Style="{StaticResource BarButton}"
+                            Margin="8,2,0,2" Click="Refresh_Click"/>
+                </WrapPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Barra preset + stato -->
+        <Border DockPanel.Dock="Top" Background="#1a1a1a" Padding="10,6" BorderBrush="#000" BorderThickness="0,0,0,1">
+            <DockPanel LastChildFill="False">
+                <TextBlock Text="Preset" Style="{StaticResource BarLabel}" Margin="0,0,5,0"/>
+                <ComboBox x:Name="PresetCombo" Width="230" SelectionChanged="PresetCombo_SelectionChanged"/>
+                <TextBlock Text="Salva come" Style="{StaticResource BarLabel}"/>
+                <TextBox x:Name="PresetName" Width="180" Height="26" VerticalContentAlignment="Center"/>
+                <Button Content="Salva" Style="{StaticResource BarButton}" Click="SavePreset_Click"/>
+                <Button Content="Elimina" Style="{StaticResource BarButton}" Click="DeletePreset_Click"/>
+                <ToggleButton x:Name="TunerToggle" Content="🎵  Accordatore" Height="28" Padding="12,0" Margin="24,0,0,0"
+                              Checked="TunerToggle_Changed" Unchecked="TunerToggle_Changed"/>
+                <TextBlock x:Name="StatusText" DockPanel.Dock="Right" Foreground="#8fbf8f" VerticalAlignment="Center" Text="Spento"/>
+            </DockPanel>
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="16">
+
+                <!-- ===== ACCORDATORE ===== -->
+                <Border x:Name="TunerPanel" Visibility="Collapsed" Margin="0,0,0,16" Padding="14" CornerRadius="10"
+                        Background="#1b1d20" BorderBrush="#000" BorderThickness="2">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:TunerDisplay x:Name="Tuner"/>
+                        <StackPanel Margin="20,6,0,0">
+                            <TextBlock Text="ACCORDATORE" Foreground="#ddd" FontWeight="Bold" FontSize="15"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                <TextBlock Text="La4 =" Foreground="#bbb" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <ComboBox x:Name="A4Combo" Width="90"/>
+                            </StackPanel>
+                            <CheckBox x:Name="TunerMuteCheck" Content="Silenzia la chitarra mentre accordi" IsChecked="True"
+                                      Foreground="#bbb" Margin="0,14,0,0" Checked="TunerMute_Changed" Unchecked="TunerMute_Changed"/>
+                            <TextBlock Foreground="#777" FontSize="11" Margin="0,14,0,0" TextWrapping="Wrap" Width="260"
+                                       Text="Accordatura standard: Mi La Re Sol Si Mi (E A D G B E). Suona una corda alla volta, lasciandola vibrare."/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- ===== AMPLIFICATORE ===== -->
+                <Border CornerRadius="12" Padding="14" Background="#1d1a18" BorderBrush="#000" BorderThickness="2">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity="0.7"/>
+                    </Border.Effect>
+                    <Border CornerRadius="6" BorderThickness="2" BorderBrush="#b8964f" Padding="16,12">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#34302b" Offset="0"/>
+                                <GradientStop Color="#23201d" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                    <TextBlock Text="AMPLI VIRTUALE" FontSize="24" FontWeight="Black" Foreground="#d4b26a"
+                                               FontStyle="Italic" VerticalAlignment="Center" Margin="0,0,24,0"/>
+                                    <ListBox x:Name="ModelList" Background="Transparent" BorderThickness="0"
+                                             ItemContainerStyle="{StaticResource ModelItem}"
+                                             SelectedIndex="{Binding AmpModel}">
+                                        <ListBox.ItemsPanel>
+                                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                        </ListBox.ItemsPanel>
+                                    </ListBox>
+                                </StackPanel>
+                                <TextBlock Text="{Binding SelectedItem.Description, ElementName=ModelList}" Foreground="#a89a7a"
+                                           FontStyle="Italic" Margin="2,0,0,10"/>
+
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Knob Label="Gain" Value="{Binding Gain}" DefaultValue="4" BodyColor="#e9dfc6" PointerColor="#111" LabelBrush="#e6d6ad"/>
+                                    <Rectangle Width="1" Fill="#4a4030" Margin="10,6"/>
+                                    <ui:Knob Label="Bass" Value="{Binding Bass}" DefaultValue="5" BodyColor="#e9dfc6" PointerColor="#111" LabelBrush="#e6d6ad"/>
+                                    <ui:Knob Label="Middle" Value="{Binding Mid}" DefaultValue="5" BodyColor="#e9dfc6" PointerColor="#111" LabelBrush="#e6d6ad"/>
+                                    <ui:Knob Label="Treble" Value="{Binding Treble}" DefaultValue="5" BodyColor="#e9dfc6" PointerColor="#111" LabelBrush="#e6d6ad"/>
+                                    <ui:Knob Label="Presence" Value="{Binding Presence}" DefaultValue="4" BodyColor="#e9dfc6" PointerColor="#111" LabelBrush="#e6d6ad"/>
+                                    <Rectangle Width="1" Fill="#4a4030" Margin="10,6"/>
+                                    <ui:Knob Label="Master" Value="{Binding Master}" DefaultValue="5" BodyColor="#e9dfc6" PointerColor="#111" LabelBrush="#e6d6ad"/>
+
+                                    <Rectangle Width="1" Fill="#4a4030" Margin="16,6"/>
+                                    <StackPanel VerticalAlignment="Center" Margin="4,0">
+                                        <TextBlock Text="CASSA" Foreground="#e6d6ad" FontWeight="SemiBold" FontSize="10.5" Margin="0,0,0,4"/>
+                                        <ComboBox x:Name="CabCombo" Width="150" SelectedIndex="{Binding Cabinet}"/>
+                                        <ToggleButton Content="Simulazione cassa" Style="{StaticResource SmallSwitch}" Margin="0,8,0,0"
+                                                      IsChecked="{Binding CabOn}"
+                                                      ToolTip="Spegnila solo se usi una cassa vera o un simulatore esterno"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Ingresso / uscita -->
+                            <Border Grid.Column="1" Background="#191714" CornerRadius="6" Padding="12,8" Margin="16,0,0,0" BorderBrush="#4a4030" BorderThickness="1">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:Knob Label="Input" Value="{Binding InputGain}" Minimum="-12" Maximum="24" DefaultValue="0"
+                                                 Format="+0;-0;0" Unit=" dB" BodyColor="#3a3a3a" LabelBrush="#ddd"/>
+                                        <ui:Knob Label="Volume" Value="{Binding OutputVolume}" DefaultValue="6" BodyColor="#3a3a3a" LabelBrush="#ddd"/>
+                                    </StackPanel>
+                                    <TextBlock Text="INGRESSO" Foreground="#aaa" FontSize="10" Margin="0,4,0,2"/>
+                                    <Grid>
+                                        <ProgressBar x:Name="InMeter" Style="{StaticResource Meter}"/>
+                                        <Ellipse x:Name="ClipLed" Width="8" Height="8" Fill="#3a0d0d" HorizontalAlignment="Right" Margin="0,0,-14,0"
+                                                 ToolTip="Si accende se l'ingresso satura: abbassa il guadagno della scheda audio"/>
+                                    </Grid>
+                                    <TextBlock Text="USCITA" Foreground="#aaa" FontSize="10" Margin="0,6,0,2"/>
+                                    <ProgressBar x:Name="OutMeter" Style="{StaticResource Meter}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </Border>
+
+                <!-- ===== BASI ===== -->
+                <Border Margin="0,18,0,0" CornerRadius="10" Background="#1a1f26" BorderBrush="#000" BorderThickness="2" Padding="14,10">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock Text="BASI" Foreground="#9cc4ff" FontWeight="Black" FontSize="18" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                            <Button Content="＋ Aggiungi basi…" Height="30" Padding="12,0" Click="AddTracks_Click"/>
+                            <Button x:Name="PlayButton" Content="▶" Width="44" Height="30" Margin="12,0,0,0" FontSize="14"
+                                    ToolTip="Play / Pausa (barra spaziatrice)" Click="Play_Click"/>
+                            <Button Content="■" Width="44" Height="30" Margin="4,0,0,0" FontSize="14" ToolTip="Stop" Click="Stop_Click"/>
+                            <TextBlock x:Name="TimeText" Text="0:00 / 0:00" Foreground="#ddd" FontFamily="Consolas" FontSize="14"
+                                       VerticalAlignment="Center" Margin="12,0" Width="110"/>
+                            <Slider x:Name="PosSlider" VerticalAlignment="Center" Minimum="0" Maximum="1" IsMoveToPointEnabled="True"
+                                    PreviewMouseLeftButtonDown="PosSlider_MouseDown" PreviewMouseLeftButtonUp="PosSlider_MouseUp"/>
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,6">
+                            <ToggleButton x:Name="LoopToggle" Content="🔁 Loop" Height="26" Padding="10,0"
+                                          Checked="LoopToggle_Changed" Unchecked="LoopToggle_Changed"
+                                          ToolTip="Ripete il brano, oppure solo il tratto A-B se impostato"/>
+                            <Button Content="Inizio A" Height="26" Padding="8,0" Margin="12,0,0,0" Click="SetA_Click" ToolTip="Segna l'inizio del tratto da ripetere"/>
+                            <Button Content="Fine B" Height="26" Padding="8,0" Margin="4,0,0,0" Click="SetB_Click" ToolTip="Segna la fine del tratto da ripetere"/>
+                            <Button Content="✕ A-B" Height="26" Padding="8,0" Margin="4,0,0,0" Click="ClearAB_Click"/>
+                            <TextBlock x:Name="AbText" Foreground="#9cc4ff" VerticalAlignment="Center" Margin="10,0" MinWidth="120"/>
+                            <TextBlock Text="Volume basi" Foreground="#bbb" VerticalAlignment="Center" Margin="20,0,8,0"/>
+                            <Slider x:Name="BackingVolume" Width="160" Minimum="0" Maximum="1.2" Value="0.8" VerticalAlignment="Center"
+                                    ValueChanged="BackingVolume_ValueChanged"/>
+                            <Button Content="Svuota" Height="26" Padding="8,0" Margin="20,0,0,0" Click="ClearTracks_Click"/>
+                        </StackPanel>
+
+                        <ItemsControl x:Name="TrackList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#232a33" CornerRadius="4" Margin="0,3" Padding="10,4">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="✕" Width="26" Height="22" Margin="10,0,0,0"
+                                                    Tag="{Binding}" Click="RemoveTrack_Click" ToolTip="Togli questa traccia"/>
+                                            <CheckBox DockPanel.Dock="Right" Content="Muto" IsChecked="{Binding Muted}"
+                                                      Foreground="#ccc" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                            <Slider DockPanel.Dock="Right" Width="170" Minimum="0" Maximum="1.2" Value="{Binding Volume}"
+                                                    VerticalAlignment="Center"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding DurationText}" Foreground="#888"
+                                                       VerticalAlignment="Center" Margin="12,0"/>
+                                            <TextBlock Text="{Binding Name}" Foreground="#e6e6e6" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="DropHint" Foreground="#6b7a8c" FontSize="12" Margin="2,6,0,2" TextWrapping="Wrap"
+                                   Text="Trascina qui i file audio (MP3, WAV, FLAC, M4A, WMA) oppure usa “Aggiungi basi”. Puoi caricare una base completa o tracce separate (batteria, basso, tastiere): suonano sincronizzate, ognuna col suo volume."/>
+
+                        <!-- Registrazione -->
+                        <Border Margin="0,10,0,0" Padding="10,8" CornerRadius="6" Background="#2a1c1e" BorderBrush="#4a2a2e" BorderThickness="1">
+                            <StackPanel>
+                                <WrapPanel>
+                                    <Button x:Name="RecButton" Content="●  REGISTRA" Width="150" Height="32" FontWeight="Bold"
+                                            Background="#9a2020" Foreground="White" BorderBrush="#000" Click="Rec_Click"
+                                            ToolTip="Registra dal punto attuale della base; a fine registrazione la ripresa diventa una nuova traccia"/>
+                                    <TextBlock Text="Sorgente" Foreground="#bbb" VerticalAlignment="Center" Margin="14,0,6,0"/>
+                                    <ComboBox x:Name="RecSourceCombo" Width="190" SelectionChanged="RecSourceCombo_SelectionChanged">
+                                        <ComboBoxItem Content="Chitarra con effetti"/>
+                                        <ComboBoxItem Content="Chitarra pulita (DI)"/>
+                                        <ComboBoxItem Content="Voce"/>
+                                        <ComboBoxItem Content="Chitarra + voce"/>
+                                    </ComboBox>
+                                    <CheckBox x:Name="CountInCheck" Content="Conteggio prima di partire" Foreground="#bbb"
+                                              VerticalAlignment="Center" Margin="14,0,0,0"/>
+                                    <TextBlock Text="Compensa latenza" Foreground="#bbb" VerticalAlignment="Center" Margin="14,0,6,0"
+                                               ToolTip="Sposta indietro la ripresa del ritardo di ingresso+uscita, così resta a tempo con la base"/>
+                                    <TextBox x:Name="LatencyCompBox" Width="50" Height="24" VerticalContentAlignment="Center"/>
+                                    <TextBlock Text="ms" Foreground="#bbb" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                    <TextBlock x:Name="RecStatus" Foreground="#ff8080" FontWeight="Bold" FontFamily="Consolas" FontSize="14"
+                                               VerticalAlignment="Center" Margin="16,0,0,0"/>
+                                </WrapPanel>
+                                <WrapPanel Margin="0,8,0,0">
+                                    <TextBlock Text="VOCE" Foreground="#e0a0a0" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <TextBlock Text="Guadagno" Foreground="#bbb" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <Slider x:Name="VoiceGainSlider" Width="130" Minimum="-12" Maximum="40" VerticalAlignment="Center"
+                                            ValueChanged="VoiceGain_ValueChanged"/>
+                                    <TextBlock x:Name="VoiceGainText" Foreground="#bbb" Width="50" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                    <TextBlock Text="Ascolto in cuffia" Foreground="#bbb" VerticalAlignment="Center" Margin="10,0,6,0"/>
+                                    <Slider x:Name="VoiceMonitorSlider" Width="130" Minimum="0" Maximum="1.5" VerticalAlignment="Center"
+                                            ValueChanged="VoiceMonitor_ValueChanged"/>
+                                    <ProgressBar x:Name="VoiceMeter" Style="{StaticResource Meter}" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="VoiceHint" Foreground="#887" FontSize="11" VerticalAlignment="Center" Margin="12,0,0,0"
+                                               Text="Scegli l'ingresso “Voce” nella barra in alto, poi accendi."/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- ===== BATTERIA ===== -->
+                <Border Margin="0,18,0,0" CornerRadius="10" Background="#1e1f17" BorderBrush="#000" BorderThickness="2" Padding="14,10">
+                    <StackPanel>
+                        <WrapPanel>
+                            <TextBlock Text="BATTERIA" Foreground="#e0d070" FontWeight="Black" FontSize="18" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                            <ToggleButton x:Name="DrumsToggle" Style="{StaticResource SmallSwitch}" Content="Accesa" VerticalAlignment="Center"
+                                          Checked="DrumsToggle_Changed" Unchecked="DrumsToggle_Changed"/>
+                            <Button x:Name="DrumPlayButton" Content="▶" Width="44" Height="30" Margin="12,0,0,0" FontSize="14"
+                                    ToolTip="Play / Pausa: la batteria usa lo stesso trasporto delle basi" Click="Play_Click"/>
+                            <Button Content="■" Width="44" Height="30" Margin="4,0,0,0" FontSize="14" Click="Stop_Click"/>
+                            <TextBlock Text="Stile" Foreground="#bbb" VerticalAlignment="Center" Margin="16,0,6,0"/>
+                            <ComboBox x:Name="DrumStyleCombo" Width="170" SelectionChanged="DrumStyleCombo_SelectionChanged"/>
+                            <TextBlock Text="BPM" Foreground="#bbb" VerticalAlignment="Center" Margin="16,0,6,0"/>
+                            <Button Content="−" Width="26" Height="26" Click="BpmMinus_Click"/>
+                            <TextBlock x:Name="BpmText" Foreground="#fff" FontSize="18" FontWeight="Bold" FontFamily="Consolas"
+                                       Width="44" TextAlignment="Center" VerticalAlignment="Center"/>
+                            <Button Content="+" Width="26" Height="26" Click="BpmPlus_Click"/>
+                            <Slider x:Name="BpmSlider" Width="160" Minimum="40" Maximum="240" Margin="8,0,0,0" VerticalAlignment="Center"
+                                    IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="BpmSlider_ValueChanged"/>
+                            <Button Content="Tap" Width="50" Height="26" Margin="8,0,0,0" Click="Tap_Click"
+                                    ToolTip="Batti a tempo qualche volta per impostare i BPM"/>
+                            <TextBlock Text="Volume" Foreground="#bbb" VerticalAlignment="Center" Margin="16,0,6,0"/>
+                            <Slider x:Name="DrumVolumeSlider" Width="120" Minimum="0" Maximum="1.5" VerticalAlignment="Center"
+                                    ValueChanged="DrumVolume_ValueChanged"/>
+                            <CheckBox x:Name="FillCheck" Content="Fill ogni 4 battute" Foreground="#bbb" VerticalAlignment="Center"
+                                      Margin="16,0,0,0" Checked="FillCheck_Changed" Unchecked="FillCheck_Changed"/>
+                            <Button Content="Ripristina ritmo" Height="26" Padding="8,0" Margin="16,0,0,0" Click="ResetPattern_Click"
+                                    ToolTip="Annulla le modifiche fatte alla griglia di questo stile"/>
+                        </WrapPanel>
+                        <ui:DrumGrid x:Name="DrumGridControl" Margin="0,12,0,4" HorizontalAlignment="Left"/>
+                        <TextBlock Foreground="#7a7a60" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap"
+                                   Text="Griglia: clic = colpo sì/no, Shift+clic = colpo leggero, clic destro = accento. Le modifiche vengono ricordate per ogni stile. La batteria va a tempo con le basi e con il loop A-B."/>
+                    </StackPanel>
+                </Border>
+
+                <!-- ===== PEDALIERA ===== -->
+                <TextBlock Text="PEDALIERA" Foreground="#777" FontWeight="Bold" Margin="4,22,0,4"/>
+                <TextBlock Foreground="#666" FontSize="11" Margin="4,0,0,8"
+                           Text="Gate, Compressore, Wah, Overdrive e Phaser vanno prima dell'ampli; Chorus, Tremolo, Delay e Riverbero nel loop effetti, dopo la cassa."/>
+                <WrapPanel>
+                    <!-- Noise gate -->
+                    <Border Style="{StaticResource Pedal}" Background="#3b3f44">
+                        <StackPanel>
+                            <TextBlock Text="NOISE GATE" Style="{StaticResource PedalTitle}" Foreground="#e8e8e8"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <ui:Knob Label="Soglia" Value="{Binding GateThreshold}" DefaultValue="4"/>
+                            </StackPanel>
+                            <ToggleButton Style="{StaticResource Footswitch}" IsChecked="{Binding GateOn}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Compressore -->
+                    <Border Style="{StaticResource Pedal}" Background="#1f4f8a">
+                        <StackPanel>
+                            <TextBlock Text="COMPRESSORE" Style="{StaticResource PedalTitle}" Foreground="#e8f0ff"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <ui:Knob Label="Sustain" Value="{Binding CompSustain}" DefaultValue="5"/>
+                                <ui:Knob Label="Level" Value="{Binding CompLevel}" DefaultValue="5"/>
+                            </StackPanel>
+                            <ToggleButton Style="{StaticResource Footswitch}" IsChecked="{Binding CompOn}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Wah -->
+                    <Border Style="{StaticResource Pedal}" Background="#2b2b2b">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,6">
+                                <ToggleButton DockPanel.Dock="Right" Content="AUTO" Style="{StaticResource SmallSwitch}" FontSize="10"
+                                              IsChecked="{Binding WahAuto}" ToolTip="Acceso: auto-wah segue la pennata. Spento: wah fisso sulla posizione del pedale."/>
+                                <TextBlock Text="WAH" Style="{StaticResource PedalTitle}" Foreground="#f0d070" Margin="40,0,0,0"/>
+                            </DockPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <ui:Knob Label="Pedale" Value="{Binding WahPosition}" DefaultValue="3" PointerColor="#f0d070"/>
+                                <ui:Knob Label="Sens" Value="{Binding WahSensitivity}" DefaultValue="5" PointerColor="#f0d070"/>
+                                <ui:Knob Label="Q" Value="{Binding WahQ}" DefaultValue="5" PointerColor="#f0d070"/>
+                            </StackPanel>
+                            <ToggleButton Style="{StaticResource Footswitch}" IsChecked="{Binding WahOn}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Overdrive -->
+                    <Border Style="{StaticResource Pedal}" Background="#2f7a3d">
+                        <StackPanel>
+                            <TextBlock Text="OVERDRIVE" Style="{StaticResource PedalTitle}" Foreground="#eaffea"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <ui:Knob Label="Drive" Value="{Binding DriveGain}" DefaultValue="5"/>
+                                <ui:Knob Label="Tone" Value="{Binding DriveTone}" DefaultValue="5"/>
+                                <ui:Knob Label="Level" Value="{Binding DriveLevel}" DefaultValue="6"/>
+                            </StackPanel>
+                            <ToggleButton Style="{StaticResource Footswitch}" IsChecked="{Binding DriveOn}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Phaser -->
+                    <Border Style="{StaticResource Pedal}" Background="#c46a1a">
+                        <StackPanel>
+                            <TextBlock Text="PHASER" Style="{StaticResource PedalTitle}" Foreground="#fff3e0"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <ui:Knob Label="Rate" Value="{Binding PhaserRate}" DefaultValue="3"/>
+                                <ui:Knob Label="Depth" Value="{Binding PhaserDepth}" DefaultValue="7"/>
+                                <ui:Knob Label="Feedback" Value="{Binding PhaserFeedback}" DefaultValue="4"/>
+                            </StackPanel>
+                            <ToggleButton Style="{StaticResource Footswitch}" IsChecked="{Binding PhaserOn}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Chorus -->
+                    <Border Style="{StaticResource Pedal}" Background="#2a8a8f">
+                        <StackPanel>
+                            <TextBlock Text="CHORUS" Style="{StaticResource PedalTitle}" Foreground="#eaffff"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <ui:Knob Label="Rate" Value="{Binding ChorusRate}" DefaultValue="3"/>
+                                <ui:Knob Label="Depth" Value="{Binding ChorusDepth}" DefaultValue="5"/>
+                                <ui:Knob Label="Mix" Value="{Binding ChorusMix}" DefaultValue="5"/>
+                            </StackPanel>
+                            <ToggleButton Style="{StaticResource Footswitch}" IsChecked="{Binding ChorusOn}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Tremolo -->
+                    <Border Style="{StaticResource Pedal}" Background="#8a2a4a">
+                        <StackPanel>
+                            <TextBlock Text="TREMOLO" Style="{StaticResource PedalTitle}" Foreground="#ffe8f0"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <ui:Knob Label="Rate" Value="{Binding TremoloRate}" DefaultValue="4"/>
+                                <ui:Knob Label="Depth" Value="{Binding TremoloDepth}" DefaultValue="5"/>
+                                <ui:Knob Label="Shape" Value="{Binding TremoloShape}" DefaultValue="2"/>
+                            </StackPanel>
+                            <ToggleButton Style="{StaticResource Footswitch}" IsChecked="{Binding TremoloOn}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Delay -->
+                    <Border Style="{StaticResource Pedal}" Background="#5a3a8a">
+                        <StackPanel>
+                            <TextBlock Text="DELAY" Style="{StaticResource PedalTitle}" Foreground="#f3eaff"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <ui:Knob Label="Time" Value="{Binding DelayTime}" Minimum="50" Maximum="1200" DefaultValue="380" Format="0" Unit=" ms"/>
+                                <ui:Knob Label="Repeat" Value="{Binding DelayFeedback}" DefaultValue="3.5"/>
+                                <ui:Knob Label="Mix" Value="{Binding DelayMix}" DefaultValue="3"/>
+                            </StackPanel>
+                            <ToggleButton Style="{StaticResource Footswitch}" IsChecked="{Binding DelayOn}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Riverbero -->
+                    <Border Style="{StaticResource Pedal}" Background="#a8562a">
+                        <StackPanel>
+                            <TextBlock Text="RIVERBERO" Style="{StaticResource PedalTitle}" Foreground="#fff0e6"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <ui:Knob Label="Size" Value="{Binding ReverbSize}" DefaultValue="5"/>
+                                <ui:Knob Label="Damp" Value="{Binding ReverbDamp}" DefaultValue="5"/>
+                                <ui:Knob Label="Mix" Value="{Binding ReverbMix}" DefaultValue="2.5"/>
+                            </StackPanel>
+                            <ToggleButton Style="{StaticResource Footswitch}" IsChecked="{Binding ReverbOn}"/>
+                        </StackPanel>
+                    </Border>
+                </WrapPanel>
+
+                <TextBlock Foreground="#555" FontSize="11" Margin="4,16,0,0" TextWrapping="Wrap"
+                           Text="Manopole: trascina su/giù (Shift = fine), rotellina del mouse, doppio clic = valore predefinito. Usa le cuffie: con le casse del PC rischi il feedback."/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
+
