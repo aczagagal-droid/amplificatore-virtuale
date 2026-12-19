@@ -17,6 +17,8 @@ Windows.
   and reverb.
 - **Backing tracks**: load MP3, WAV, FLAC, M4A and WMA, also as separate tracks, with A-B loop for
   practice.
+- **MIDI and karaoke**: load MIDI and KAR files, split into drums, bass, guitars and other instruments, with
+  lyrics highlighted in time.
 - **Built-in drums**: 13 styles with an editable grid, always in time with the backing tracks.
 - **Recording** of guitar and voice to WAV.
 - Chromatic **tuner**.
@@ -47,6 +49,16 @@ Press «Aggiungi basi…» or drag files onto the window. You can load a full ba
 (drums, bass, keyboards): they play in sync, each with its own volume and mute. Space bar = Play/Pause.
 Tracks are reloaded at the next start. The amp must be on, because the sound goes through the same driver.
 
+### MIDI and KAR
+Each file is split into up to four tracks: drums (**Batteria**), bass (**Basso**), guitars (**Chitarre**)
+and other instruments (**Altri strumenti**). To play the guitar part yourself, mute («Muto») "Chitarre". If
+the file contains lyrics, they appear below the tracks. The split follows the instruments set in the file.
+The sounds are the General MIDI ones already included in Windows.
+
+## Bluetooth headphones
+They are fine for listening to backing tracks, but they delay the sound: to play, use speakers or wired
+headphones. Do not choose their microphone as the input, because playback quality can drop a lot.
+
 ## Drums
 Rock, Pop, Funk, Blues shuffle, Hard rock, Metal, Punk, Reggae, Bossa nova, Disco, 6/8 ballad, Jazz swing
 and Metronome. 40 to 240 BPM, with "Tap", and a fill every 4 bars.
@@ -74,11 +86,11 @@ Presets and settings are stored in `%AppData%\AmpliVirtuale`.
 C# / WPF / .NET 10. With the .NET 10 SDK installed: `dotnet run -c Release`.
 
 - `Dsp/`: filters, effects, amp, cabinet, drums and signal chain
-- `Audio/`: WASAPI, ASIO, backing tracks and recording
+- `Audio/`: WASAPI, ASIO, backing tracks, MIDI/KAR and recording
 - `UI/`: knobs, drum grid and tuner
 - `Presets/`: presets and settings
 
 ## License
-MIT, see [LICENSE](LICENSE). It uses NAudio and .NET, see
+MIT, see [LICENSE](LICENSE). It uses NAudio, MeltySynth and .NET, see
 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). ASIO is a trademark of Steinberg Media Technologies
 GmbH.

@@ -15,6 +15,8 @@ Gratuito, per Windows.
   delay e riverbero.
 - **Basi musicali**: carica MP3, WAV, FLAC, M4A e WMA, anche come tracce separate, con loop A-B per
   esercitarti.
+- **MIDI e karaoke**: carica file MIDI e KAR, divisi in batteria, basso, chitarre e altri strumenti, con il
+  testo che si colora a tempo.
 - **Batteria integrata**: 13 stili con griglia modificabile, sempre a tempo con le basi.
 - **Registrazione** di chitarra e voce in WAV.
 - **Accordatore** cromatico.
@@ -46,6 +48,16 @@ separate (batteria, basso, tastiere): suonano sincronizzate, ognuna con volume e
 = Play/Pausa. Le basi vengono ricaricate al prossimo avvio. Serve l'ampli acceso, perché l'audio esce
 dallo stesso driver.
 
+### MIDI e KAR
+Ogni file viene diviso in un massimo di quattro tracce: batteria, basso, chitarre e altri strumenti. Per
+suonare tu la parte di chitarra, metti in muto «Chitarre». Se il file contiene il testo, compare sotto le
+basi. La divisione segue gli strumenti indicati nel file. I suoni sono quelli General MIDI già presenti in
+Windows.
+
+## Cuffie Bluetooth
+Vanno bene per ascoltare le basi, ma ritardano il suono: per suonare usa casse o cuffie con il filo. Non
+scegliere il loro microfono come ingresso, perché la qualità dell'ascolto può peggiorare molto.
+
 ## Batteria
 Rock, Pop, Funk, Blues shuffle, Hard rock, Metal, Punk, Reggae, Bossa nova, Disco, Ballata 6/8, Jazz
 swing e Metronomo. BPM da 40 a 240, anche con «Tap», e un fill ogni 4 battute.
@@ -73,10 +85,10 @@ Preset e configurazione stanno in `%AppData%\AmpliVirtuale`.
 C# / WPF / .NET 10. Con l'SDK di .NET 10 installato: `dotnet run -c Release`.
 
 - `Dsp/`: filtri, effetti, ampli, cassa, batteria e catena del segnale
-- `Audio/`: WASAPI, ASIO, basi e registrazione
+- `Audio/`: WASAPI, ASIO, basi, MIDI/KAR e registrazione
 - `UI/`: manopole, griglia della batteria e accordatore
 - `Presets/`: preset e configurazione
 
 ## Licenza
-MIT, vedi [LICENSE](LICENSE). Usa NAudio e .NET, vedi [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+MIT, vedi [LICENSE](LICENSE). Usa NAudio, MeltySynth e .NET, vedi [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 ASIO è un marchio di Steinberg Media Technologies GmbH.

@@ -362,7 +362,15 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <TextBlock x:Name="DropHint" Foreground="#6b7a8c" FontSize="12" Margin="2,6,0,2" TextWrapping="Wrap"
-                                   Text="Trascina qui i file audio (MP3, WAV, FLAC, M4A, WMA) oppure usa “Aggiungi basi”. Puoi caricare una base completa o tracce separate (batteria, basso, tastiere): suonano sincronizzate, ognuna col suo volume."/>
+                                   Text="Trascina qui i file audio (MP3, WAV, FLAC, M4A, WMA, MIDI, KAR) oppure usa “Aggiungi basi”. Puoi caricare una base completa o tracce separate (batteria, basso, tastiere): suonano sincronizzate, ognuna col suo volume."/>
+
+                        <!-- Testo del karaoke -->
+                        <Border x:Name="LyricsPanel" Visibility="Collapsed" Margin="0,6,0,0" Padding="12,8" CornerRadius="6" Background="#10141a">
+                            <StackPanel>
+                                <TextBlock FontSize="24" FontWeight="Bold" TextAlignment="Center" TextWrapping="Wrap" MinHeight="32"><Run x:Name="LyricSung" Foreground="#ffb840"/><Run x:Name="LyricRest" Foreground="#e6e6e6"/></TextBlock>
+                                <TextBlock x:Name="LyricNext" FontSize="16" Foreground="#7f8fa3" TextAlignment="Center" TextWrapping="Wrap" MinHeight="22" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
 
                         <!-- Registrazione -->
                         <Border Margin="0,10,0,0" Padding="10,8" CornerRadius="6" Background="#2a1c1e" BorderBrush="#4a2a2e" BorderThickness="1">

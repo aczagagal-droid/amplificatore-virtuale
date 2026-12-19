@@ -17,6 +17,10 @@ public sealed class BackingTrack : INotifyPropertyChanged
     public float[] R { get; }
     public int SampleRate { get; }
     public bool IsRecording { get; }
+    /// <summary>Testo del karaoke (vuoto se il file non ne ha).</summary>
+    public IReadOnlyList<LyricLine> Lyrics { get; private init; } = [];
+    /// <summary>Per i MIDI, quale parte del brano è questa traccia (batteria, basso…).</summary>
+    public string? Part { get; private init; }
     public double Duration => (double)L.Length / SampleRate;
     public string DurationText => BackingPlayer.FormatTime(Duration);
 
@@ -28,11 +32,23 @@ public sealed class BackingTrack : INotifyPropertyChanged
 
     void Notify([CallerMemberName] string? n = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
 
-    BackingTrack(string path, float[] l, float[] r, int rate, bool isRecording)
+    /// <summary>Come la traccia viene ricordata nella configurazione: "file" oppure "file*parte" (* non è ammesso nei nomi di file).</summary>
+    public string SavedAs => Part == null ? FilePath : FilePath + "*" + Part;
+
+    BackingTrack(string path, float[] l, float[] r, int rate, bool isRecording, string? part = null)
     {
         FilePath = path;
-        Name = Path.GetFileNameWithoutExtension(path);
+        Part = part;
+        Name = Path.GetFileNameWithoutExtension(path) + (part == null ? "" : " — " + part);
         L = l; R = r; SampleRate = rate; IsRecording = isRecording;
+    }
+
+    /// <summary>Carica un file: una traccia sola per l'audio, una per ogni parte per i MIDI e KAR.</summary>
+    public static List<BackingTrack> LoadAll(string path)
+    {
+        if (!MidiRenderer.IsMidi(path)) return [Load(path)];
+        var (parts, lyrics) = MidiRenderer.Render(path);
+        return parts.Select(p => new BackingTrack(path, p.L, p.R, MidiRenderer.Rate, false, p.Name) { Lyrics = lyrics }).ToList();
     }
 
     /// <summary>Decodifica WAV direttamente, e MP3, FLAC, M4A/AAC, WMA… tramite Media Foundation di Windows.</summary>

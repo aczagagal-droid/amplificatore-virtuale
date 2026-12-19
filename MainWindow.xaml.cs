@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     BackingPlayer Player => chain.Backing;
     bool seeking;
     int loadingCount;
+    IReadOnlyList<LyricLine> lyrics = [];
 
     // Accordatore
     static readonly string[] NoteNames = { "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B" };
@@ -70,6 +71,7 @@ public partial class MainWindow : Window
         DataContext = settings;
 
         RefreshDevices();
+        WatchDevices();
         DriverCombo.SelectedIndex = config.Driver == "ASIO" ? 1 : 0;
         ReloadPresets(null);
 
@@ -79,7 +81,7 @@ public partial class MainWindow : Window
         Player.Volume = config.BackingVolume;
         A4Combo.ItemsSource = Enumerable.Range(430, 21).Select(f => $"{f} Hz").ToList();
         A4Combo.SelectedIndex = Math.Clamp((int)Math.Round(config.A4) - 430, 0, 20);
-        _ = LoadTracksAsync(config.BackingFiles.Where(File.Exists).ToArray(), quiet: true);
+        _ = RestoreTracksAsync();
 
         // Voce e registrazione
         VoiceGainSlider.Value = config.VoiceGainDb;
@@ -111,23 +113,65 @@ public partial class MainWindow : Window
 
     // ---------- Dispositivi ----------
 
-    void RefreshDevices()
+    readonly DeviceWatcher deviceWatcher = new();
+    readonly DispatcherTimer deviceTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+
+    /// <summary>Tiene aggiornati gli elenchi quando si collegano o scollegano cuffie, schede e microfoni.</summary>
+    void WatchDevices()
     {
+        // un collegamento genera più avvisi di fila: aspetto un secondo di calma
+        deviceWatcher.Changed += () => Dispatcher.BeginInvoke(() => { deviceTimer.Stop(); deviceTimer.Start(); });
+        deviceTimer.Tick += (_, _) =>
+        {
+            if (engine.IsRunning) return;   // riprova finché l'ampli non viene spento
+            deviceTimer.Stop();
+            RefreshWasapi();
+        };
+    }
+
+    void RefreshWasapi()
+    {
+        List<DeviceInfo> ins, outs;
         try
         {
-            InputCombo.ItemsSource = AudioEngine.ListWasapi(DataFlow.Capture);
-            OutputCombo.ItemsSource = AudioEngine.ListWasapi(DataFlow.Render);
+            ins = AudioEngine.ListWasapi(DataFlow.Capture);
+            outs = AudioEngine.ListWasapi(DataFlow.Render);
         }
-        catch (Exception ex) { ShowError("Impossibile elencare i dispositivi WASAPI: " + ex.Message); }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Impossibile elencare i dispositivi WASAPI: " + ex.Message;
+            StatusText.Foreground = Brushes.IndianRed;
+            return;
+        }
 
-        SelectById(InputCombo, config.WasapiInput ?? AudioEngine.DefaultDeviceId(DataFlow.Capture));
-        SelectById(OutputCombo, config.WasapiOutput ?? AudioEngine.DefaultDeviceId(DataFlow.Render));
+        // mantiene le scelte già fatte, anche se l'ampli non è ancora stato acceso
+        if (OutputCombo.ItemsSource is not List<DeviceInfo> oldOuts || !oldOuts.SequenceEqual(outs))
+        {
+            string? id = (OutputCombo.SelectedItem as DeviceInfo)?.Id ?? config.WasapiOutput;
+            OutputCombo.ItemsSource = outs;
+            SelectById(OutputCombo, id, DataFlow.Render);
+        }
+        if (InputCombo.ItemsSource is not List<DeviceInfo> oldIns || !oldIns.SequenceEqual(ins))
+        {
+            var oldIn = InputCombo.SelectedItem as DeviceInfo;
+            var oldVoice = VoiceCombo.SelectedItem as DeviceInfo;
+            int inCh = InChannelCombo.SelectedIndex, voiceCh = VoiceChannelCombo.SelectedIndex;
 
-        var voices = new List<DeviceInfo> { DeviceInfo.None };
-        if (InputCombo.ItemsSource is List<DeviceInfo> caps) voices.AddRange(caps);
-        VoiceCombo.ItemsSource = voices;
-        int vi = voices.FindIndex(d => d.Id == (config.WasapiVoice ?? ""));
-        VoiceCombo.SelectedIndex = Math.Max(0, vi);
+            InputCombo.ItemsSource = ins;
+            SelectById(InputCombo, oldIn?.Id ?? config.WasapiInput, DataFlow.Capture);
+            if (oldIn != null && oldIn.Equals(InputCombo.SelectedItem)) InChannelCombo.SelectedIndex = inCh;
+
+            var voices = new List<DeviceInfo> { DeviceInfo.None };
+            voices.AddRange(ins);
+            VoiceCombo.ItemsSource = voices;
+            VoiceCombo.SelectedIndex = Math.Max(0, voices.FindIndex(d => d.Id == (oldVoice?.Id ?? config.WasapiVoice ?? "")));
+            if (oldVoice != null && oldVoice.Equals(VoiceCombo.SelectedItem)) VoiceChannelCombo.SelectedIndex = voiceCh;
+        }
+    }
+
+    void RefreshDevices()
+    {
+        RefreshWasapi();
 
         var asioDrivers = AudioEngine.ListAsio();
         AsioDriverCombo.ItemsSource = asioDrivers;
@@ -135,11 +179,17 @@ public partial class MainWindow : Window
         AsioDriverCombo.SelectedIndex = ai >= 0 ? ai : (asioDrivers.Length > 0 ? 0 : -1);
     }
 
-    static void SelectById(ComboBox combo, string? id)
+    /// <summary>Seleziona il dispositivo; se non c'è (più), quello predefinito di Windows.</summary>
+    static void SelectById(ComboBox combo, string? id, DataFlow flow)
     {
         if (combo.ItemsSource is not List<DeviceInfo> list || list.Count == 0) return;
         int i = list.FindIndex(d => d.Id == id);
-        combo.SelectedIndex = i >= 0 ? i : 0;
+        if (i < 0)
+        {
+            string? def = AudioEngine.DefaultDeviceId(flow);
+            i = list.FindIndex(d => d.Id == def);
+        }
+        combo.SelectedIndex = Math.Max(0, i);
     }
 
     void InputCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -296,6 +346,7 @@ public partial class MainWindow : Window
     {
         UpdateMeters();
         UpdateTransport();
+        UpdateLyrics();
         UpdateRecordingUi();
         DrumGridControl.SetPlayStep(Player.IsPlaying && Player.Drums.Enabled && !Player.IsCountingIn ? Player.Drums.CurrentStep : -1);
         if (TunerPanel.Visibility == Visibility.Visible && ++tunerTick % 2 == 0) RunTuner();
@@ -505,7 +556,7 @@ public partial class MainWindow : Window
     // ---------- Basi ----------
 
     static readonly string AudioFilter =
-        "File audio|*.mp3;*.wav;*.flac;*.m4a;*.aac;*.wma;*.ogg;*.aif;*.aiff|Tutti i file|*.*";
+        "Basi musicali|*.mp3;*.wav;*.flac;*.m4a;*.aac;*.wma;*.ogg;*.aif;*.aiff;*.mid;*.midi;*.kar;*.rmi|MIDI e karaoke|*.mid;*.midi;*.kar;*.rmi|Tutti i file|*.*";
 
     void AddTracks_Click(object sender, RoutedEventArgs e)
     {
@@ -513,7 +564,16 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog(this) == true) _ = LoadTracksAsync(dlg.FileNames);
     }
 
-    async Task LoadTracksAsync(string[] files, bool quiet = false)
+    /// <summary>Ricarica le basi dell'ultima volta; dei MIDI solo le parti che non erano state tolte.</summary>
+    Task RestoreTracksAsync()
+    {
+        var saved = config.BackingFiles.Select(s => s.Split('*', 2)).Where(s => File.Exists(s[0])).ToList();
+        var files = saved.Select(s => s[0]).Distinct().ToArray();
+        return LoadTracksAsync(files, quiet: true,
+            keep: t => t.Part == null || saved.Any(s => s[0] == t.FilePath && (s.Length == 1 || s[1] == t.Part)));
+    }
+
+    async Task LoadTracksAsync(string[] files, bool quiet = false, Func<BackingTrack, bool>? keep = null)
     {
         if (files.Length == 0) return;
         var errors = new List<string>();
@@ -524,8 +584,8 @@ public partial class MainWindow : Window
             StatusText.Foreground = Brushes.Goldenrod;
             try
             {
-                var t = await Task.Run(() => BackingTrack.Load(f));
-                tracks.Add(t);
+                foreach (var t in await Task.Run(() => BackingTrack.LoadAll(f)))
+                    if (keep == null || keep(t)) tracks.Add(t);
             }
             catch (Exception ex) { errors.Add($"{Path.GetFileName(f)}: {ex.Message}"); }
             finally { loadingCount--; }
@@ -538,6 +598,8 @@ public partial class MainWindow : Window
     void OnTracksChanged()
     {
         Player.SetTracks(tracks);
+        lyrics = tracks.FirstOrDefault(t => t.Lyrics.Count > 0)?.Lyrics ?? [];
+        LyricsPanel.Visibility = lyrics.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         DropHint.Visibility = tracks.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ClearAB();
     }
@@ -634,6 +696,25 @@ public partial class MainWindow : Window
             ? $"{BackingPlayer.FormatTime(shown)} / {BackingPlayer.FormatTime(dur)}"
             : BackingPlayer.FormatTime(shown);
         PlayButton.Content = DrumPlayButton.Content = Player.IsPlaying ? "❚❚" : "▶";
+    }
+
+    /// <summary>Mostra la riga da cantare, con le sillabe già cantate colorate, e quella successiva.</summary>
+    void UpdateLyrics()
+    {
+        if (lyrics.Count == 0) return;
+        double pos = seeking ? PosSlider.Value : Player.Position;
+
+        // finita una riga, la successiva sale poco prima di iniziare
+        int i = 0;
+        while (i + 1 < lyrics.Count && pos >= lyrics[i + 1].Start - 0.3) i++;
+
+        string sung = "", rest = "";
+        foreach (var s in lyrics[i].Syllables)
+            if (s.Time <= pos) sung += s.Text; else rest += s.Text;
+        if (LyricSung.Text != sung) LyricSung.Text = sung;
+        if (LyricRest.Text != rest) LyricRest.Text = rest;
+        string next = i + 1 < lyrics.Count ? lyrics[i + 1].Text.Trim() : "";
+        if (LyricNext.Text != next) LyricNext.Text = next;
     }
 
     void Window_DragOver(object sender, DragEventArgs e)
@@ -757,6 +838,8 @@ public partial class MainWindow : Window
     {
         string? closedRecording = null;
         meterTimer.Stop();
+        deviceTimer.Stop();
+        deviceWatcher.Dispose();
         if (recorder != null)
         {
             // chiude il file in modo pulito: la ripresa resta nella cartella delle registrazioni
@@ -767,7 +850,7 @@ public partial class MainWindow : Window
         engine.Dispose();
         config.Driver = DriverCombo.SelectedIndex == 1 ? "ASIO" : "WASAPI";
         config.LastSound = settings.Clone();
-        config.BackingFiles = tracks.Select(t => t.FilePath).ToList();
+        config.BackingFiles = tracks.Select(t => t.SavedAs).ToList();
         if (closedRecording != null) config.BackingFiles.Add(closedRecording);
         config.BackingVolume = BackingVolume.Value;
         config.A4 = 430 + Math.Max(0, A4Combo.SelectedIndex);
